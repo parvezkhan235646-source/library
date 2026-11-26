@@ -2,21 +2,52 @@
 #include<stdlib.h>
 #include<string.h>
 #include<stdbool.h>
+#include<time.h>
 struct Book{
     int bookid;
     char bookname[30];
     int isIssued;
     struct Book *next;
 };
+struct Date{
+	int day;
+	int month;
+	int year;
+};
+
+
 struct Issue{
     int bookid;
     char studentname[30];
-    int issueday;
-    int returnday;
+    struct Date issueDate;
+    struct Date returnDate;
     int isreturned;
     float fine;
     struct Issue *next;
 };
+bool isValidDate(struct Date d) {
+    if (d.year < 1 || d.month < 1 || d.month > 12)
+        return false;
+
+    int daysInMonth[] = {31,28,31,30,31,30,31,31,30,31,30,31};
+
+    bool leap = (d.year % 400 == 0) ||
+                (d.year % 4 == 0 && d.year % 100 != 0);
+
+    if (leap)
+        daysInMonth[1] = 29;
+
+    return d.day >= 1 && d.day <= daysInMonth[d.month - 1];
+}
+int dateToDays(struct Date d) {
+    struct tm date = {0};
+
+    date.tm_mday = d.day;
+    date.tm_mon = d.month - 1;
+    date.tm_year = d.year - 1900;
+
+    return (int)(mktime(&date) / (24 * 60 * 60));
+}
 //------------------------------------------------------------------------
 void addbook(struct Book **head){
 	struct Book *newnode=(struct Book*)malloc(sizeof(struct Book));
@@ -153,10 +184,15 @@ void issuebook(struct Book*bookhead,struct Issue**head){
 				getchar();
 				printf("\nEnter name of student:");
 				fgets(newnode->studentname,sizeof(newnode->studentname),stdin);
-				printf("Enter issue day:");
-				scanf("%d",&newnode->issueday);
+				printf("\nEnter Issue Date (DD MM YYYY): ");
+				scanf("%d %d %d", &newnode->issueDate.day,&newnode->issueDate.month,&newnode->issueDate.year);
+				if(!isValidDate(newnode->issueDate)){
+                	printf("Invalid Issue Date!");
+    				free(newnode);
+    				return;
+				}
 				newnode->fine=0;
-				newnode->returnday=0;
+				// newnode->returnday=0;
 				newnode->isreturned=0;
 				temp->isIssued=1;
 				newnode->next=NULL;
@@ -187,23 +223,33 @@ void returnbook(struct Issue *head,struct Book*head2){
 	scanf("%d",&book_id);
 	struct Issue *temp=head;
 	while(temp!=NULL){
-		if(book_id==temp->bookid){
-			if(temp->isreturned==1){
-				printf("Book Already returned!");
-				return;
+		if(book_id==temp->bookid && temp->isreturned==0){
+			// if(temp->isreturned==1){
+			// 	printf("Book Already returned!");
+			// 	return;
+			// }
+			printf("Enter Return Date (DD MM YYYY): ");
+            scanf("%d %d %d", &temp->returnDate.day,&temp->returnDate.month,&temp->returnDate.year);
+			if(!isValidDate(temp->returnDate)){
+    			printf("Invalid Return Date!");
+    			return;
 			}
-			printf("Enter Returnday:");
-			scanf("%d",&temp->returnday);
-			
-			int days=temp->returnday-temp->issueday;
+			int issueDays = dateToDays(temp->issueDate);
+            int returnDays = dateToDays(temp->returnDate);
+
+            int days = returnDays - issueDays;
+			if(days < 0){
+            	printf("Invalid Return Date!");
+   				 return;
+			}
 			if(days>7){
 				temp->fine=(days-7)*5;
-				printf("\nFine:temp->fine");
 			}
 			else{
-				printf("\nFine:temp->fine");
 				temp->fine=0;
 			}
+            printf("\nTotal Days: %d", days);
+            printf("\nFine: Rs. %.2f", temp->fine);
 			temp->isreturned=1;	
 			break;
 		}
@@ -230,15 +276,19 @@ void issuedisplay(struct Issue*head){
 	}
 	struct Issue*temp=head;
 	while(temp!=NULL){
-		printf("Book Id:%d",temp->bookid);
+		printf("\nBook Id:%d",temp->bookid);
 		printf("\nStudent Name:%s",temp->studentname);
-		printf("\nIssue Day:%d",temp->issueday);
-		printf("\nReturn Day:%d",temp->returnday);
+		printf("\nIssue Date: %02d/%02d/%04d",temp->issueDate.day,temp->issueDate.month,temp->issueDate.year);
+
+		printf("\nReturn Date: ");
+
+		if(temp->isreturned == 1){
+   			printf("%02d/%02d/%04d",temp->returnDate.day,temp->returnDate.month,temp->returnDate.year);
+		}
+		else{
+    		printf("Not Returned");
+		}
 		printf("\nFine:%.2f",temp->fine);
-		if(temp->isreturned==1)
-    		printf("\nReturn Status: Returned");
-		else
-    		printf("\nReturn Status: Not Returned");
 		printf("\n---------------------------");
 		temp=temp->next;
 	}
